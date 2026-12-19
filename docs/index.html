@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>No-KYC Crypto Invoice Generator — 100% Client-Side, Offline-Ready</title>
+  <meta name="description" content="Free, zero-tracking, 100% client-side crypto invoice generator for Monero (XMR), Bitcoin (BTC), Base USDC, and Solana USDC. Works offline." />
+  <style>
+    :root {
+      --bg:#090d16; --panel:#111827; --panel2:#0d1320; --fg:#f1f5f9; --muted:#94a3b8;
+      --accent:#38bdf8; --accent2:#818cf8; --ok:#22c55e; --warn:#f59e0b; --border:#1f2937;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); line-height:1.55; }
+    .wrap { max-width:980px; margin:0 auto; padding:28px 18px 72px; }
+    .top-badge { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; background:#0f172a; border:1px solid #1e3a5f; color:#7dd3fc; font-size:12px; font-weight:600; letter-spacing:.03em; }
+    h1 { font-size:clamp(26px,4vw,38px); margin:14px 0 8px; line-height:1.15; letter-spacing:-.02em; }
+    .sub { color:var(--muted); margin:0 0 24px; font-size:15px; max-width:700px; }
+    .grid { display:grid; grid-template-columns:1.15fr .85fr; gap:20px; align-items:start; }
+    @media (max-width:780px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:22px; }
+    .card h2 { margin:0 0 14px; font-size:18px; }
+    label { display:block; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:12px 0 5px; font-weight:600; }
+    input, select, textarea { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--panel2); color:var(--fg); font-size:14px; font-family:inherit; }
+    textarea { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; resize:vertical; }
+    .tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+    @media (max-width:520px) { .tabs { grid-template-columns:repeat(2,1fr); } }
+    .tab { padding:10px 8px; border-radius:10px; border:1px solid var(--border); background:var(--panel2); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer; text-align:center; }
+    .tab.active { background:#0c253a; border-color:var(--accent); color:#e0f2fe; }
+    .qr-box { display:flex; flex-direction:column; align-items:center; justify-content:center; background:#fff; border-radius:14px; padding:16px; margin:8px 0 14px; min-height:240px; }
+    .qr-box canvas { image-rendering:pixelated; max-width:100%; height:auto; }
+    .mono { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-all; color:#cbd5e1; margin:8px 0; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:10px 14px; border-radius:10px; border:none; background:var(--accent); color:#04121f; font-weight:700; font-size:13px; cursor:pointer; text-decoration:none; }
+    .btn-ok { background:var(--ok); color:#04121f; }
+    .btn-ghost { background:transparent; color:var(--fg); border:1px solid var(--border); }
+    .btn-ghost:hover { border-color:var(--accent); }
+    .toast { font-size:12px; color:var(--ok); min-height:18px; margin-top:6px; }
+    .upgrade { margin-top:28px; background:linear-gradient(135deg,#111827 0%,#0f1d33 100%); border:1px solid #254166; border-radius:18px; padding:26px; }
+    .upgrade h2 { margin:6px 0 8px; font-size:22px; }
+    .feat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin:16px 0 20px; }
+    .feat { background:rgba(9,13,22,.65); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:13px; color:#cbd5e1; }
+    .feat strong { color:#fff; display:block; margin-bottom:2px; }
+    .pay-view { max-width:520px; margin:20px auto; text-align:center; }
+    .hidden { display:none !important; }
+    footer { margin-top:32px; text-align:center; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- SHAREABLE INVOICE VIEW (shown when opened with #pay=...) -->
+  <div id="payView" class="card pay-view hidden">
+    <span class="top-badge">ZERO-SERVER CRYPTO INVOICE</span>
+    <h2 id="pvTitle" style="margin-top:12px;">Payment Request</h2>
+    <p id="pvMemo" class="sub" style="margin:4px auto 12px;"></p>
+    <div style="font-size:26px;font-weight:800;color:var(--ok);" id="pvAmount"></div>
+    <div class="qr-box"><canvas id="pvCanvas" width="240" height="240"></canvas></div>
+    <div class="mono" id="pvAddr"></div>
+    <div class="row" style="justify-content:center;">
+      <button class="btn" id="pvCopyAddr">Copy Address</button>
+      <a class="btn btn-ok" id="pvOpenWallet" href="#">Open in Wallet</a>
+      <button class="btn btn-ghost" id="pvNewBtn">Create Your Own</button>
+    </div>
+    <div class="toast" id="pvToast"></div>
+  </div>
+
+  <!-- MAIN GENERATOR VIEW -->
+  <div id="genView">
+    <span class="top-badge">100% CLIENT-SIDE · 0 CDN · 0 TRACKING · WORKS OFFLINE</span>
+    <h1>No-KYC Crypto Invoice Generator</h1>
+    <p class="sub">Generate scannable payment QR codes, shareable zero-server invoice links (<code>#pay=...</code>), and embeddable HTML payment buttons for Monero, Bitcoin, Base USDC &amp; Solana USDC.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Invoice Details</h2>
+        <div class="tabs" id="coinTabs">
+          <button class="tab active" data-coin="xmr">Monero (XMR)</button>
+          <button class="tab" data-coin="btc">Bitcoin (BTC)</button>
+          <button class="tab" data-coin="base_usdc">Base USDC</button>
+          <button class="tab" data-coin="sol_usdc">Solana USDC</button>
+        </div>
+
+        <label for="addr">Receiving Wallet Address</label>
+        <input id="addr" placeholder="Paste your self-custody wallet address" autocomplete="off" />
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="any" min="0" value="15" />
+          </div>
+          <div>
+            <label for="label">Label / Merchant</label>
+            <input id="label" placeholder="e.g. Digital Kit" value="Invoice" />
+          </div>
+        </div>
+
+        <label for="memo">Description / Memo (optional)</label>
+        <input id="memo" placeholder="e.g. Order #1042" />
+
+        <label for="snippet">Embeddable HTML Pay Button (Site / README)</label>
+        <textarea id="snippet" rows="4" readonly></textarea>
+        <div class="row">
+          <button class="btn btn-ghost" id="copySnippet">Copy HTML Snippet</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Live QR &amp; Shareable Link</h2>
+        <div class="qr-box"><canvas id="qrCanvas" width="240" height="240"></canvas></div>
+        <label>Payment URI</label>
+        <div class="mono" id="uriOut">Enter a wallet address to generate QR</div>
+        <div class="row">
+          <button class="btn" id="copyShare">Copy Shareable Invoice Link</button>
+          <a class="btn btn-ok" id="openUri" href="#">Open Wallet</a>
+          <button class="btn btn-ghost" id="copyUri">Copy URI</button>
+          <button class="btn btn-ghost" id="dlQr">Save PNG</button>
+        </div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+
+    <!-- UPGRADE / PAID KIT BLOCK -->
+    <div class="upgrade">
+      <span class="top-badge" style="border-color:#22c55e;color:#86efac;">UPGRADE · ONE-TIME $15 · FULL SOURCE CODE</span>
+      <h2>Upgrade: Self-Hosted Crypto Paywall &amp; Auto-Delivery Kit ($15)</h2>
+      <p class="sub" style="margin-bottom:14px;">Stop checking transactions manually. Deploy your own 0% fee, no-KYC digital storefront in 2 minutes with automatic on-chain verification and instant file delivery.</p>
+      <div class="feat-grid">
+        <div class="feat"><strong>Base &amp; Solana USDC Verifier</strong>Automatic on-chain ERC-20 &amp; SPL balance delta verification via public RPC.</div>
+        <div class="feat"><strong>HMAC Download Tokens</strong>Time-limited signed download links + SQLite atomic anti-replay lock.</div>
+        <div class="feat"><strong>Monero + Nostr NIP-99</strong>Monero txid support + pure-Python BIP-340 Schnorr Shopstr/Nostr publisher.</div>
+        <div class="feat"><strong>Docker &amp; Pytest Ready</strong>FastAPI server, checkout widget, Dockerfile, docker-compose, and 8 passing tests.</div>
+      </div>
+      <div class="row">
+        <a class="btn btn-ok" href="https://xmrbazaar.com/user/bgdnkor_dev/" target="_blank" rel="noopener">Buy with XMR on XmrBazaar ($15)</a>
+        <a class="btn" href="/store">Buy with Base / Solana USDC ($15)</a>
+      </div>
+      <div class="mono" style="margin-top:14px;">
+        Direct USDC ($15) — Base: 0x07cc7213584460407466aC7c3Fe2B00022d8Ab63 | Solana: 76d9uvijoZ661g452cWjF53KVZcg4CKSS6bRWr4U1CfL
+      </div>
+    </div>
+  </div>
+
+  <footer>Zero cookies · Zero analytics · All QR codes &amp; invoice links are generated locally in your browser.</footer>
+</div>
+
+<script>
+/* ===== Compact Pure-JS QR Code Generator (ISO/IEC 18004, Versions 1-10, Byte Mode, EC Level L) ===== */
+const QR = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+
+  // Version table for EC Level L: [totalCodewords, ecPerBlock, numBlocks1, dataPerBlock1, numBlocks2, dataPerBlock2, alignCoords]
+  const VERS = [
+    null,
+    [26, 7, 1, 19, 0, 0, []],
+    [44, 10, 1, 34, 0, 0, [6, 18]],
+    [70, 15, 1, 55, 0, 0, [6, 22]],
+    [100, 20, 1, 80, 0, 0, [6, 26]],
+    [134, 26, 1, 108, 0, 0, [6, 30]],
+    [172, 18, 2, 68, 0, 0, [6, 34]],
+    [196, 20, 2, 78, 0, 0, [6, 22, 38]],
+    [242, 24, 2, 97, 0, 0, [6, 24, 42]],
+    [292, 30, 2, 116, 0, 0, [6, 26, 46]],
+    [346, 18, 2, 68, 2, 69, [6, 28, 50]],
+  ];
+
+  function rsGenPoly(deg) {
+    let p = [1];
+    for (let i = 0; i < deg; i++) {
+      const next = new Array(p.length + 1).fill(0);
+      for (let j = 0; j < p.length; j++) {
+        next[j] ^= p[j];
+        next[j + 1] ^= gfMul(p[j], EXP[i]);
+      }
+      p = next;
+    }
+    return p;
+  }
+
+  function rsEncode(data, ecLen) {
+    const gen = rsGenPoly(ecLen);
+    const res = new Uint8Array(ecLen);
+    for (const b of data) {
+      const factor = b ^ res[0];
+      res.copyWithin(0, 1);
+      res[ecLen - 1] = 0;
+      for (let j = 0; j < ecLen; j++) res[j] ^= gfMul(gen[j + 1], factor);
+    }
+    return res;
+  }
+
+  function encode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let ver = 0;
+    for (let v = 1; v <= 10; v++) {
+      const cap = VERS[v][2] * VERS[v][3] + VERS[v][4] * VERS[v][5];
+      const overhead = v < 10 ? 2 : 3;
+      if (bytes.length + overhead <= cap) { ver = v; break; }
+    }
+    if (!ver) throw new Error('Text too long for QR v1-10');
+    const [, ecLen, b1, d1, b2, d2, align] = VERS[ver];
+    const totalData = b1 * d1 + b2 * d2;
+
+    // Bit buffer: mode 0100 (byte), length (8 or 16 bits), data, terminator, padding
+    const bits = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(0b0100, 4);
+    pushBits(bytes.length, ver < 10 ? 8 : 16);
+    for (const b of bytes) pushBits(b, 8);
+    for (let i = 0; i < 4 && bits.length < totalData * 8; i++) bits.push(0);
+    while (bits.length % 8) bits.push(0);
+    const dataBytes = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      dataBytes.push(v);
+    }
+    const pads = [0xec, 0x11];
+    for (let i = 0; dataBytes.length < totalData; i++) dataBytes.push(pads[i & 1]);
+
+    // Split into blocks & compute EC
+    const blocks = [], ecs = [];
+    let off = 0;
+    for (let i = 0; i < b1; i++) { const bl = dataBytes.slice(off, off + d1); blocks.push(bl); ecs.push(rsEncode(bl, ecLen)); off += d1; }
+    for (let i = 0; i < b2; i++) { const bl = dataBytes.slice(off, off + d2); blocks.push(bl); ecs.push(rsEncode(bl, ecLen)); off += d2; }
+
+    // Interleave
+    const codewords = [];
+    const maxD = Math.max(d1, d2);
+    for (let i = 0; i < maxD; i++) for (const bl of blocks) if (i < bl.length) codewords.push(bl[i]);
+    for (let i = 0; i < ecLen; i++) for (const ec of ecs) codewords.push(ec[i]);
+
+    const size = ver * 4 + 17;
+    const mat = Array.from({ length: size }, () => new Int8Array(size)); // 0=empty, 1=dark, -1=light
+    const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+    const setF = (r, c, dark) => { if (r >= 0 && c >= 0 && r < size && c < size) { mat[r][c] = dark ? 1 : -1; isFunc[r][c] = 1; } };
+
+    // Finder patterns + separators
+    for (const [fr, fc] of [[0, 0], [0, size - 7], [size - 7, 0]]) {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+        const dark = inside && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+        setF(fr + r, fc + c, dark);
+      }
+    }
+    // Timing patterns
+    for (let i = 8; i < size - 8; i++) { setF(6, i, (i & 1) === 0); setF(i, 6, (i & 1) === 0); }
+    // Alignment patterns
+    for (const r of align) for (const c of align) {
+      if (isFunc[r][c]) continue;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        setF(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+      }
+    }
+    // Reserve format areas + dark module
+    for (let i = 0; i <= 8; i++) { if (i !== 6) { setF(8, i, false); setF(i, 8, false); } }
+    for (let i = size - 8; i < size; i++) { setF(8, i, false); setF(i, 8, false); }
+    setF(size - 8, 8, true);
+
+    // Version info for ver >= 7
+    if (ver >= 7) {
+      let rem = ver;
+      for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1f25);
+      const vbits = (ver << 12) | rem;
+      for (let i = 0; i < 18; i++) {
+        const bit = ((vbits >> i) & 1) === 1;
+        const a = size - 11 + (i % 3), b = Math.floor(i / 3);
+        setF(a, b, bit); setF(b, a, bit);
+      }
+    }
+
+    // Place data bits (mask 0: (r + c) % 2 === 0)
+    let bitIdx = 0;
+    const totalBits = codewords.length * 8;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        const r = (((right + 1) & 2) === 0) ? size - 1 - vert : vert;
+        for (let j = 0; j < 2; j++) {
+          const c = right - j;
+          if (isFunc[r][c]) continue;
+          let dark = false;
+          if (bitIdx < totalBits) dark = ((codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) === 1;
+          bitIdx++;
+          if (((r + c) & 1) === 0) dark = !dark;
+          mat[r][c] = dark ? 1 : -1;
+        }
+      }
+    }
+
+    // Format info for EC Level L (01) + Mask 0 (000) -> data=0b01000=8 -> BCH(15,5) ^ 0x5412 = 0x77c4
+    const fmt = 0x77c4;
+    const fcoords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    const fcoords2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+    for (let i = 0; i < 15; i++) {
+      const bit = ((fmt >> (14 - i)) & 1) === 1 ? 1 : -1;
+      mat[fcoords1[i][0]][fcoords1[i][1]] = bit;
+      mat[fcoords2[i][0]][fcoords2[i][1]] = bit;
+    }
+    return mat;
+  }
+
+  function drawToCanvas(canvas, text) {
+    const ctx = canvas.getContext('2d');
+    const mat = encode(text);
+    const n = mat.length;
+    const quiet = 4;
+    const scale = Math.max(2, Math.floor(240 / (n + quiet * 2)));
+    const dim = (n + quiet * 2) * scale;
+    canvas.width = dim;
+    canvas.height = dim;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, dim, dim);
+    ctx.fillStyle = '#000000';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mat[r][c] === 1) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+      }
+    }
+  }
+  return { encode, drawToCanvas };
+})();
+
+/* ===== App Logic ===== */
+const COINS = {
+  xmr: {
+    name: 'Monero (XMR)',
+    symbol: 'XMR',
+    placeholder: '4... (your Monero public address)',
+    buildUri(addr, amt, label, memo) {
+      const p = new URLSearchParams();
+      if (amt) p.set('tx_amount', amt);
+      if (label) p.set('recipient_name', label);
+      if (memo) p.set('tx_description', memo);
+      const q = p.toString();
+      return `monero:${addr}${q ? '?' + q : ''}`;
+    }
+  },
+  btc: {
+    name: 'Bitcoin (BTC)',
+    symbol: 'BTC',
+    placeholder: 'bc1q... (your Bitcoin address)',
+    buildUri(addr, amt, label, memo) {
+      const p = new URLSearchParams();
+      if (amt) p.set('amount', amt);
+      if (label) p.set('label', label);
+      if (memo) p.set('message', memo);
+      const q = p.toString();
+      return `bitcoin:${addr}${q ? '?' + q : ''}`;
+    }
+  },
+  base_usdc: {
+    name: 'Base USDC',
+    symbol: 'USDC (Base)',
+    placeholder: '0x07cc7213584460407466aC7c3Fe2B00022d8Ab63',
+    buildUri(addr, amt) {
+      // EIP-681 ERC-20 transfer on Base (chainId 8453), USDC 6 decimals
+      const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+      const raw = amt ? Math.round(parseFloat(amt) * 1e6) : 0;
+      return raw > 0
+        ? `ethereum:${usdc}@8453/transfer?address=${addr}&uint256=${raw}`
+        : `ethereum:${addr}@8453`;
+    }
+  },
+  sol_usdc: {
+    name: 'Solana USDC',
+    symbol: 'USDC (Solana)',
+    placeholder: '76d9uvijoZ661g452cWjF53KVZcg4CKSS6bRWr4U1CfL',
+    buildUri(addr, amt, label, memo) {
+      const p = new URLSearchParams();
+      if (amt) p.set('amount', amt);
+      p.set('spl-token', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+      if (label) p.set('label', label);
+      if (memo) p.set('message', memo);
+      return `solana:${addr}?${p.toString()}`;
+    }
+  }
+};
+
+let currentCoin = 'xmr';
+const $ = (id) => document.getElementById(id);
+
+function showToast(elId, msg) {
+  const el = $(elId);
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2500);
+}
+
+function b64uEncode(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64uDecode(str) {
+  const pad = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const bin = atob(pad);
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function currentPayload() {
+  return {
+    c: currentCoin,
+    a: $('addr').value.trim(),
+    v: $('amount').value.trim(),
+    l: $('label').value.trim(),
+    m: $('memo').value.trim(),
+  };
+}
+
+function buildShareUrl(payload) {
+  const base = window.location.href.split('#')[0];
+  return `${base}#pay=${b64uEncode(payload)}`;
+}
+
+function update() {
+  const coin = COINS[currentCoin];
+  $('addr').placeholder = coin.placeholder;
+  const p = currentPayload();
+  if (!p.a) {
+    $('uriOut').textContent = 'Enter a wallet address to generate QR';
+    $('openUri').href = '#';
+    $('snippet').value = '';
+    const ctx = $('qrCanvas').getContext('2d');
+    ctx.clearRect(0, 0, $('qrCanvas').width, $('qrCanvas').height);
+    return;
+  }
+  const uri = coin.buildUri(p.a, p.v, p.l, p.m);
+  $('uriOut').textContent = uri;
+  $('openUri').href = uri;
+  try {
+    QR.drawToCanvas($('qrCanvas'), uri);
+  } catch (e) {
+    $('uriOut').textContent = 'QR Error: ' + e.message;
+  }
+  const shareUrl = buildShareUrl(p);
+  const btnText = `Pay ${p.v ? p.v + ' ' : ''}${coin.symbol}`;
+  $('snippet').value = `<a href="${shareUrl}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 18px;background:#38bdf8;color:#04121f;font-weight:700;border-radius:8px;text-decoration:none;font-family:sans-serif;">${btnText}</a>`;
+}
+
+document.querySelectorAll('#coinTabs .tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#coinTabs .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCoin = btn.dataset.coin;
+    update();
+  });
+});
+
+['addr', 'amount', 'label', 'memo'].forEach(id => $(id).addEventListener('input', update));
+
+$('copyShare').addEventListener('click', () => {
+  const p = currentPayload();
+  if (!p.a) return showToast('toast', 'Enter a wallet address first.');
+  navigator.clipboard.writeText(buildShareUrl(p)).then(() => showToast('toast', 'Shareable invoice link copied!'));
+});
+$('copyUri').addEventListener('click', () => {
+  navigator.clipboard.writeText($('uriOut').textContent).then(() => showToast('toast', 'Payment URI copied!'));
+});
+$('copySnippet').addEventListener('click', () => {
+  navigator.clipboard.writeText($('snippet').value).then(() => showToast('toast', 'HTML snippet copied!'));
+});
+$('dlQr').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.download = `invoice-${currentCoin}.png`;
+  a.href = $('qrCanvas').toDataURL('image/png');
+  a.click();
+});
+
+function checkHash() {
+  const h = window.location.hash || '';
+  if (h.startsWith('#pay=')) {
+    try {
+      const p = b64uDecode(h.slice(5));
+      const coin = COINS[p.c] || COINS.xmr;
+      const uri = coin.buildUri(p.a || '', p.v || '', p.l || '', p.m || '');
+      $('genView').classList.add('hidden');
+      $('payView').classList.remove('hidden');
+      $('pvTitle').textContent = p.l || `Pay with ${coin.name}`;
+      $('pvMemo').textContent = p.m || `Send ${coin.name} directly to the wallet below.`;
+      $('pvAmount').textContent = p.v ? `${p.v} ${coin.symbol}` : coin.name;
+      $('pvAddr').textContent = p.a || '';
+      $('pvOpenWallet').href = uri;
+      QR.drawToCanvas($('pvCanvas'), uri);
+      $('pvCopyAddr').onclick = () => navigator.clipboard.writeText(p.a || '').then(() => showToast('pvToast', 'Address copied!'));
+      $('pvNewBtn').onclick = () => { window.location.hash = ''; };
+      return;
+    } catch (_) {}
+  }
+  $('payView').classList.add('hidden');
+  $('genView').classList.remove('hidden');
+  update();
+}
+
+window.addEventListener('hashchange', checkHash);
+checkHash();
+</script>
+</body>
+</html>
